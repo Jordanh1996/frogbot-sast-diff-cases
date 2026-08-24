@@ -59,6 +59,7 @@ sink* — those two facts drive every outcome below.
 | 7 | modify-sink | edit the sink statement | `Sink.java` | F1+F2 reported |
 | 8 | remove-sink | delete the exec call | `Sink.java` | nothing reported |
 | 9 | add-flow-middle | new route through `Middle` to `Sink` | `Entry.java`, `Middle.java` | 1 new finding at `Sink.java` |
+| 9b | add-flow-middle, dedup off | case 9 + `JF_SAST_DEDUPLICATE_FINDINGS=0` in the job | same as case 9 | the new route IS reported at `Sink.java` |
 | 10 | tech-change | add `requirements.txt` only | new file | **baseline loss**: all 3 findings incl. canary F3 |
 | 11 | sink-line-shift | benign method above the sink | `Sink.java` | fingerprint stable → nothing reported |
 | 12 | rename-middle | `Middle.java` → `Forwarder.java` | rename | F1+F2 resurface at `Sink.java` |
@@ -312,6 +313,19 @@ flowchart LR
 
 **Result: green banner — NOT reported.** The `significant_full_path` fingerprint keys on the significant steps of source and sink; an alternate route between an existing pair is not a new flow. Good for noise, worth knowing for coverage.
 
+### Case 9b — the same route addition with deduplication off
+
+Identical code change to case 9, but the workflow sets `JF_SAST_DEDUPLICATE_FINDINGS=0`. The
+engine deduplicates findings by (source, sink) pair **by default**, which is why case 9 reported
+nothing. With the flag off, the engine emits one result per route — a raw scan of the case-9 tree
+yields two extra fingerprints for `passWithRetry`'s two `exec` call sites — and the PR diff reports
+them.
+
+**Result: reported — "found 1 issues", a finding at `Sink.java:5` (untouched file) carrying the new
+flows,** grouped into one comment by frogbot's display-time location grouping. So case 9's silence
+is the engine-side dedup default, not the diff; and frogbot's own "extra dedup layer" is display
+grouping only — it merges same-location results into one comment but suppresses nothing.
+
 ### Case 10 — technology set changes (baseline loss, the point-2 proof)
 
 ```mermaid
@@ -417,6 +431,7 @@ a finding on an untouched file arrives as a **regular PR comment** ("at `<file>`
 | 7 | modify-sink | inline comment on `Sink.java:5` | ✅ |
 | 8 | remove-sink | green banner | ✅ |
 | 9 | add-flow-middle | green banner — a new route between an existing source and sink is **not** a new finding | ❌ (surprise) |
+| 9b | add-flow-middle, `JF_SAST_DEDUPLICATE_FINDINGS=0` | comment: finding at `Sink.java:5` with the new flows — the case-9 silence is the engine's (source, sink) dedup default | ✅ |
 | 10 | tech-change | "found 5 issues": SAST at `Sink.java:5` **and the canary `Legacy.java:6`** + 3 SCA CVEs for `requests` | ✅ **baseline loss proven** |
 | 11 | sink-line-shift | green banner | ✅ |
 | 12 | rename-middle | comment: finding at `Sink.java:5` — untouched file | ✅ |
