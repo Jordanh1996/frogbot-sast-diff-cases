@@ -14,3 +14,4 @@ jobs:
           JF_ACCESS_TOKEN: ${{ secrets.JF_ACCESS_TOKEN }}
           JF_GIT_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           JFROG_CLI_LOG_LEVEL: DEBUG
+          JF_SAST_DEDUPLICATE_FINDINGS: "0"
